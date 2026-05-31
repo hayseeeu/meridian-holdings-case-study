@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meridian Substrate — Architecture / Politics / Loop</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #1a1208;
+    --bg2: #120d05;
+    --amber: #f5a623;
+    --amber-dim: #7a5010;
+    --amber-glow: rgba(245,166,35,0.18);
+    --cyan: #00e5cc;
+    --cyan-dim: #006058;
+    --pink: #ff4d6d;
+    --pink-dim: #7a1a28;
+    --green: #39ff14;
+    --green-dim: #1a6008;
+    --yellow: #ffe066;
+    --panel: rgba(30,20,5,0.85);
+    --border: rgba(245,166,35,0.25);
+    --text: #e8d5a0;
+    --text-dim: #7a6840;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg2);
+    font-family: 'Rajdhani', sans-serif;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    height: 100vh;
+  }
+
+  /* HEADER STRIP */
+  #header-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 18px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(15,10,3,0.9);
+    flex-shrink: 0;
+    gap: 16px;
+  }
+  #brand {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--amber);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  #brand .sub {
+    color: var(--text-dim);
+    margin-left: 12px;
+    letter-spacing: 2px;
+  }
+  #scenario-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  #scenario-tag .val { color: var(--amber); }
+
+  /* VIEW SWITCHER */
+  #view-switcher {
+    display: flex;
+    gap: 6px;
+    background: rgba(245,166,35,0.05);
+    border: 1px solid var(--amber-dim);
+    border-radius: 4px;
+    padding: 3px;
+  }
+  .view-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .view-btn:hover { color: var(--amber); }
+  .view-btn.active {
+    background: rgba(245,166,35,0.18);
+    color: var(--amber);
+    box-shadow: 0 0 8px rgba(245,166,35,0.25);
+  }
+
+  /* INFO PANEL */
+  #info-panel {
+    background: rgba(20,14,4,0.92);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin: 12px 16px 0;
+    padding: 14px 18px;
+    min-height: 100px;
+    flex-shrink: 0;
+  }
+
+  .phase-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--amber);
+    text-transform: uppercase;
+    font-family: 'Share Tech Mono', monospace;
+    margin-bottom: 4px;
+  }
+
+  .step-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--amber);
+    margin-bottom: 8px;
+    letter-spacing: 0.5px;
+  }
+
+  .step-desc {
+    font-size: 16px;
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  .step-desc code {
+    background: rgba(245,166,35,0.15);
+    border: 1px solid rgba(245,166,35,0.3);
+    border-radius: 3px;
+    padding: 1px 6px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    color: var(--yellow);
+  }
+
+  /* DIAGRAM AREA */
+  #diagram-area {
+    flex: 1;
+    position: relative;
+    overflow: auto;
+    padding: 16px 16px 16px;
+  }
+  svg.diagram {
+    display: none;
+    width: 1632px;
+    height: 1392px;
+    margin: 0 auto;
+  }
+  svg.diagram.active { display: block; }
+
+  /* CONTROLS */
+  #controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: rgba(15,10,3,0.95);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .ctrl-btn {
+    background: rgba(245,166,35,0.1);
+    border: 1px solid var(--amber-dim);
+    color: var(--amber);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  .ctrl-btn:hover { background: rgba(245,166,35,0.22); border-color: var(--amber); }
+  .ctrl-btn.icon { padding: 6px 10px; font-size: 14px; }
+
+  #step-counter {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    min-width: 90px;
+  }
+
+  #progress-bar-wrap {
+    flex: 1;
+    height: 6px;
+    background: rgba(245,166,35,0.1);
+    border-radius: 3px;
+    cursor: pointer;
+    position: relative;
+  }
+  #progress-bar {
+    height: 100%;
+    background: var(--amber);
+    border-radius: 3px;
+    transition: width 0.3s;
+    box-shadow: 0 0 8px var(--amber);
+  }
+
+  #path-toggle {
+    background: rgba(245,166,35,0.1);
+    border: 1px solid var(--amber-dim);
+    color: var(--amber);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #path-toggle::before { content: '●'; font-size: 8px; }
+  #path-toggle:hover { background: rgba(245,166,35,0.22); border-color: var(--amber); }
+
+  /* SVG NODE STYLES */
+  .node-box {
+    fill: #1e1408;
+    stroke: #5a3a10;
+    stroke-width: 1.5;
+    transition: all 0.4s;
+  }
+  .node-box.active {
+    stroke: var(--amber);
+    stroke-width: 2.5;
+    filter: drop-shadow(0 0 8px rgba(245,166,35,0.6));
+  }
+  .node-box.cyan-node { stroke: var(--cyan-dim); fill: rgba(0,80,70,0.25); }
+  .node-box.cyan-node.active { stroke: var(--cyan); filter: drop-shadow(0 0 10px rgba(0,229,204,0.5)); }
+  .node-box.pink-node { stroke: var(--pink-dim); fill: rgba(80,10,20,0.25); }
+  .node-box.pink-node.active { stroke: var(--pink); filter: drop-shadow(0 0 10px rgba(255,77,109,0.5)); }
+  .node-box.green-node { stroke: var(--green-dim); fill: rgba(20,60,5,0.22); }
+  .node-box.green-node.active { stroke: var(--green); filter: drop-shadow(0 0 10px rgba(57,255,20,0.4)); }
+
+  .flow-path {
+    fill: none;
+    stroke: #4a3010;
+    stroke-width: 1.8;
+    transition: stroke 0.4s, stroke-width 0.4s, filter 0.4s;
+  }
+  .flow-path.active {
+    stroke: var(--amber);
+    stroke-width: 2.8;
+    filter: drop-shadow(0 0 6px rgba(245,166,35,0.7));
+  }
+  .flow-path.dashed { stroke-dasharray: 5,3; }
+  .flow-path.policy-active {
+    stroke: var(--pink) !important;
+    stroke-width: 2.8 !important;
+    filter: drop-shadow(0 0 6px rgba(255,77,109,0.6)) !important;
+  }
+  .flow-path.meta-active {
+    stroke: var(--cyan) !important;
+    stroke-width: 2.8 !important;
+    filter: drop-shadow(0 0 6px rgba(0,229,204,0.6)) !important;
+  }
+  .flow-path.cyan-active {
+    stroke: var(--cyan) !important;
+    stroke-width: 2.8 !important;
+    filter: drop-shadow(0 0 6px rgba(0,229,204,0.6)) !important;
+  }
+  .flow-path.pink-active {
+    stroke: var(--pink) !important;
+    stroke-width: 2.8 !important;
+    filter: drop-shadow(0 0 6px rgba(255,77,109,0.6)) !important;
+  }
+
+  .group-box {
+    fill: none;
+    stroke-dasharray: 6,4;
+    stroke-width: 1.2;
+    rx: 8; ry: 8;
+  }
+
+  .label-main { font-size: 12px; font-weight: 600; fill: var(--text); font-family: 'Rajdhani', sans-serif; }
+  .label-sub  { font-size: 9px; fill: var(--text-dim); font-family: 'Share Tech Mono', monospace; }
+  .label-mini { font-size: 8.5px; fill: var(--text-dim); font-family: 'Share Tech Mono', monospace; }
+  .label-group{ font-size: 9px; letter-spacing: 2px; font-weight: 700; font-family: 'Rajdhani', sans-serif; }
+  .label-tag  { font-size: 7.5px; letter-spacing: 1.5px; font-family: 'Share Tech Mono', monospace; }
+
+  /* Animation keyframes */
+  @keyframes orbitSpin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+  @keyframes orbitFadeOut {
+    0%   { opacity: 1; }
+    60%  { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  .orbit-ring {
+    fill: none;
+    stroke-dasharray: 14 7;
+    stroke-linecap: round;
+    stroke-width: 2;
+    pointer-events: none;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: orbitSpin 6s linear infinite, orbitFadeOut 2.2s ease-out forwards;
+  }
+</style>
+</head>
+<body>
+
+<div id="header-strip">
+  <div id="brand">MERIDIAN HOLDINGS<span class="sub">· OPERATIONAL SUBSTRATE · v2.0</span></div>
+  <div id="view-switcher">
+    <button class="view-btn active" data-view="Architecture">Architecture</button>
+    <button class="view-btn" data-view="CTOPolitics">CTO Politics</button>
+    <button class="view-btn" data-view="LoopInternals">Loop Internals</button>
+  </div>
+  <div id="scenario-tag">SCENARIO: <span class="val" id="scenario-name">DECISION LOOP · NORTHWIND</span></div>
+</div>
+
+<div id="info-panel">
+  <div class="phase-label" id="phase-label">READY</div>
+  <div class="step-title" id="step-title">Press Next to begin</div>
+  <div class="step-desc" id="step-desc">Step through the substrate flow using Prev/Next or the arrow keys (← →). Drag the progress bar to jump anywhere. Switch views with the toggle in the header. Cycle scenarios with the button on the right.</div>
+</div>
+
+<!-- ==================== SHARED DEFS (hidden) ==================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#f5a623"/>
+    </marker>
+    <marker id="arrow-dim" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#4a3010"/>
+    </marker>
+    <marker id="arrow-pink" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#ff4d6d"/>
+    </marker>
+    <marker id="arrow-cyan" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#00e5cc"/>
+    </marker>
+    <filter id="glow-amber">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="cyl-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8b4a10"/>
+      <stop offset="100%" stop-color="#3a1a05"/>
+    </linearGradient>
+    <linearGradient id="cyl-grad-dim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5a3010"/>
+      <stop offset="100%" stop-color="#2a1003"/>
+    </linearGradient>
+
+    <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path d="M 30 0 L 0 0 0 30" fill="none" stroke="rgba(245,166,35,0.04)" stroke-width="0.5"/>
+    </pattern>
+
+    <!-- Icons -->
+    <symbol id="ic-cloud" viewBox="0 0 20 20">
+      <path d="M5,15 a3.5,3.5 0 0,1 -0.5,-6.95 a4.5,4.5 0 0,1 8.5,-1.5 a3.5,3.5 0 0,1 1.5,6.95 z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ic-bag" viewBox="0 0 20 20">
+      <path d="M4,7 h12 l-1,10 a1,1 0 0,1 -1,1 h-8 a1,1 0 0,1 -1,-1 z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M7,7 v-1 a3,3 0 0,1 6,0 v1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ic-briefcase" viewBox="0 0 20 20">
+      <rect x="3" y="6" width="14" height="11" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M7,6 V4.5 a1,1 0 0,1 1,-1 h4 a1,1 0 0,1 1,1 V6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <line x1="3" y1="11" x2="17" y2="11" stroke="currentColor" stroke-width="1.7"/>
+    </symbol>
+    <symbol id="ic-funnel" viewBox="0 0 20 20">
+      <path d="M3,4 h14 l-5,7 v6 l-4,-2 v-4 z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ic-link" viewBox="0 0 20 20">
+      <path d="M8.5,11.5 l-1,1 a2.8,2.8 0 0,1 -4,-4 l2,-2 a2.8,2.8 0 0,1 4,0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M11.5,8.5 l1,-1 a2.8,2.8 0 0,1 4,4 l-2,2 a2.8,2.8 0 0,1 -4,0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ic-database" viewBox="0 0 20 20">
+      <ellipse cx="10" cy="5" rx="6" ry="2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M4,5 v5 a6,2 0 0,0 12,0 v-5 M4,10 v5 a6,2 0 0,0 12,0 v-5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    </symbol>
+    <symbol id="ic-list" viewBox="0 0 20 20">
+      <rect x="4" y="3" width="12" height="14" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <line x1="7" y1="7"  x2="13" y2="7"  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <line x1="7" y1="10" x2="13" y2="10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <line x1="7" y1="13" x2="11" y2="13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ic-loop" viewBox="0 0 20 20">
+      <path d="M3.5,10 a6.5,6.5 0 0,1 11.2,-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <polyline points="11.5,5 14.5,5.5 14.8,2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M16.5,10 a6.5,6.5 0 0,1 -11.2,4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <polyline points="8.5,15 5.5,14.5 5.2,17.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ic-target" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="7"  fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <circle cx="10" cy="10" r="4"  fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <circle cx="10" cy="10" r="1.5" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="ic-wrench" viewBox="0 0 20 20">
+      <path d="M14.5,3.5 a3.8,3.8 0 0,0 -5.2,5.2 l-6,6 l3,3 l6,-6 a3.8,3.8 0 0,0 5.2,-5.2 l-2.5,2.5 l-3,-3 z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ic-shield" viewBox="0 0 20 20">
+      <path d="M10,2 l6,2 v5 c0,4 -2.5,7.5 -6,9 c-3.5,-1.5 -6,-5 -6,-9 v-5 z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ic-eye" viewBox="0 0 20 20">
+      <path d="M2,10 c2.5,-4 5.5,-6 8,-6 c2.5,0 5.5,2 8,6 c-2.5,4 -5.5,6 -8,6 c-2.5,0 -5.5,-2 -8,-6 z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <circle cx="10" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    </symbol>
+    <symbol id="ic-gear" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M10,1.5 v3 M10,15.5 v3 M1.5,10 h3 M15.5,10 h3 M3.7,3.7 l2,2 M14.3,14.3 l2,2 M3.7,16.3 l2,-2 M14.3,5.7 l2,-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ic-key" viewBox="0 0 20 20">
+      <circle cx="6" cy="10" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M9.5,10 h8 M14,10 v3 M17,10 v2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ic-flag" viewBox="0 0 20 20">
+      <path d="M5,3 v15 M5,3 h10 l-2,3 l2,3 h-10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ic-lock" viewBox="0 0 20 20">
+      <rect x="4" y="9" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M7,9 v-3 a3,3 0 0,1 6,0 v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 20 20">
+      <path d="M3,10 h13 M11,5 l5,5 l-5,5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div id="diagram-area">
+
+<!-- ==================== VIEW 1: ARCHITECTURE ==================== -->
+<svg id="diagram-arch" class="diagram active" viewBox="0 0 1020 870" preserveAspectRatio="xMidYMid meet">
+  <rect width="1020" height="870" fill="url(#grid)"/>
+
+  <!-- FLOW PATHS -->
+  <path id="arch-p-hl-ingest" class="flow-path" d="M 170,150 L 170,180" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-nw-ingest" class="flow-path" d="M 500,150 L 500,180" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-at-ingest" class="flow-path" d="M 830,150 L 830,180" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-ingest-idr" class="flow-path" d="M 500,220 L 500,250" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-idr-sub" class="flow-path" d="M 500,290 L 500,335 L 290,335 L 290,358" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-sub-dlog" class="flow-path" d="M 410,392 L 498,392" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-dlog-sub" class="flow-path" d="M 498,418 L 410,418" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-sub-dec" class="flow-path" d="M 220,466 C 200,500 170,540 160,570" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-sub-fun" class="flow-path" d="M 290,468 C 320,505 370,545 400,570" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-sub-str" class="flow-path" d="M 360,466 C 460,505 580,545 640,570" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-dec-tools" class="flow-path" d="M 160,680 L 160,775" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-fun-tools" class="flow-path" d="M 400,680 L 400,775" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-str-tools" class="flow-path" d="M 640,680 L 640,775" marker-end="url(#arrow-dim)" stroke-dasharray="5,3"/>
+  <path id="arch-p-str-fun" class="flow-path" d="M 540,625 L 500,625" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-fun-dec" class="flow-path" d="M 300,625 L 260,625" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-dec-dlog" class="flow-path" d="M 220,570 C 300,530 420,490 520,448" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-fun-dlog" class="flow-path" d="M 480,570 C 510,545 540,500 560,448" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-str-dlog" class="flow-path" d="M 620,570 C 620,535 610,490 610,448" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-dlog-meta" class="flow-path" d="M 698,415 C 760,420 820,470 870,530" marker-end="url(#arrow-dim)"/>
+  <path id="arch-p-meta-str" class="flow-path dashed" d="M 780,625 L 740,625" marker-end="url(#arrow-cyan)"/>
+  <path id="arch-p-meta-fun" class="flow-path dashed" d="M 910,720 L 910,740 L 400,740 L 400,725" marker-end="url(#arrow-cyan)"/>
+  <path id="arch-p-meta-dec" class="flow-path dashed" d="M 910,720 L 910,755 L 160,755 L 160,725" marker-end="url(#arrow-cyan)"/>
+
+  <!-- PORTCO SOURCE NODES -->
+  <g id="arch-node-hl" transform="translate(40,70)">
+    <rect class="node-box cyan-node" x="0" y="0" width="260" height="80" rx="6"/>
+    <g color="#00e5cc"><use href="#ic-cloud" x="12" y="7" width="22" height="22"/></g>
+    <text x="42" y="23" class="label-group" fill="rgba(0,229,204,0.85)">HELIO · SAAS · 120</text>
+    <text x="14" y="40" class="label-mini">Postgres CDC · Stripe · HubSpot</text>
+    <text x="14" y="53" class="label-mini">Intercom · Snowflake</text>
+    <rect x="14" y="60" width="170" height="13" rx="2" fill="rgba(0,229,204,0.10)" stroke="rgba(0,229,204,0.35)" stroke-width="0.8"/>
+    <text x="20" y="70" class="label-tag" fill="#00e5cc" letter-spacing="1.5">PII-PROTECTIVE CTO · APIS ONLY</text>
+  </g>
+
+  <g id="arch-node-nw" transform="translate(370,70)">
+    <rect class="node-box" x="0" y="0" width="260" height="80" rx="6"/>
+    <g color="#f5a623"><use href="#ic-bag" x="12" y="7" width="22" height="22"/></g>
+    <text x="42" y="23" class="label-group" fill="rgba(245,166,35,0.85)">NORTHWIND · DTC · 40</text>
+    <text x="14" y="40" class="label-mini">Shopify · Klaviyo · Meta/TikTok Ads</text>
+    <text x="14" y="53" class="label-mini">3PL · WeCom (factories)</text>
+    <rect x="14" y="60" width="125" height="13" rx="2" fill="rgba(245,166,35,0.10)" stroke="rgba(245,166,35,0.35)" stroke-width="0.8"/>
+    <text x="20" y="70" class="label-tag" fill="#f5a623" letter-spacing="1.5">NO CTO · FULL ACCESS</text>
+  </g>
+
+  <g id="arch-node-at" transform="translate(700,70)">
+    <rect class="node-box pink-node" x="0" y="0" width="260" height="80" rx="6"/>
+    <g color="#ff4d6d"><use href="#ic-briefcase" x="12" y="7" width="22" height="22"/></g>
+    <text x="42" y="23" class="label-group" fill="rgba(255,77,109,0.85)">ATLAS · SERVICES · 250</text>
+    <text x="14" y="40" class="label-mini">Salesforce · ServiceNow · QuickBooks</text>
+    <text x="14" y="53" class="label-mini">Custom Dispatch (adapter required)</text>
+    <rect x="14" y="60" width="170" height="13" rx="2" fill="rgba(255,77,109,0.10)" stroke="rgba(255,77,109,0.35)" stroke-width="0.8"/>
+    <text x="20" y="70" class="label-tag" fill="#ff4d6d" letter-spacing="1.5">CYNICAL CTO · READ-ONLY FIRST</text>
+  </g>
+
+  <!-- INGESTION -->
+  <g id="arch-node-ingest" transform="translate(80,180)">
+    <rect class="node-box" x="0" y="0" width="840" height="40" rx="6"/>
+    <text x="14" y="18" class="label-main" font-size="11">INGESTION</text>
+    <text x="14" y="32" class="label-sub">per-portco connectors · schema contracts · no business logic</text>
+    <g color="#f5a623"><use href="#ic-funnel" x="805" y="10" width="22" height="22"/></g>
+  </g>
+
+  <!-- IDENTITY RESOLUTION -->
+  <g id="arch-node-idr" transform="translate(180,250)">
+    <rect class="node-box" x="0" y="0" width="640" height="40" rx="6"/>
+    <text x="14" y="18" class="label-main" font-size="11">IDENTITY RESOLUTION</text>
+    <text x="14" y="32" class="label-sub">canonical_id ↔ source_system ↔ external_id · customer · account · order · sku · ticket</text>
+    <g color="#f5a623"><use href="#ic-link" x="605" y="10" width="22" height="22"/></g>
+  </g>
+
+  <!-- SUBSTRATE (cylinder) -->
+  <g id="arch-node-sub" transform="translate(170,358)">
+    <ellipse cx="120" cy="14" rx="120" ry="14" fill="#8b4a10" stroke="#c06020" stroke-width="1.5"/>
+    <rect x="0" y="14" width="240" height="80" fill="url(#cyl-grad)" stroke="#c06020" stroke-width="1.5"/>
+    <ellipse cx="120" cy="94" rx="120" ry="14" fill="#5a2a08" stroke="#c06020" stroke-width="1.5"/>
+    <ellipse cx="120" cy="14" rx="120" ry="14" fill="#c06020" opacity="0.5"/>
+    <text x="120" y="50" text-anchor="middle" class="label-main" font-size="17" fill="#ffd080" font-weight="700">SUBSTRATE</text>
+    <text x="120" y="68" text-anchor="middle" class="label-sub" font-size="11" fill="#ffd080" opacity="0.85">read + write</text>
+    <text x="120" y="128" text-anchor="middle" class="label-sub">partitioned by portco · one warehouse</text>
+  </g>
+
+  <!-- DECISION LOG -->
+  <g id="arch-node-dlog" transform="translate(498,385)">
+    <rect class="node-box" x="0" y="0" width="200" height="60" rx="6"/>
+    <g color="#f5a623"><use href="#ic-list" x="170" y="6" width="20" height="20"/></g>
+    <text x="100" y="20" text-anchor="middle" class="label-main">decision_log</text>
+    <text x="100" y="34" text-anchor="middle" class="label-sub">actor · evidence · rationale</text>
+    <text x="100" y="46" text-anchor="middle" class="label-sub">predicted · outcome · actual</text>
+  </g>
+
+  <!-- DECISION LOOPS -->
+  <g id="arch-node-dec" transform="translate(60,570)">
+    <rect class="node-box green-node" x="0" y="0" width="200" height="110" rx="6"/>
+    <g color="#39ff14"><use href="#ic-loop" x="170" y="8" width="20" height="20"/></g>
+    <text x="100" y="22" text-anchor="middle" class="label-main">DECISION LOOPS</text>
+    <text x="100" y="38" text-anchor="middle" class="label-sub">· 100+ ·</text>
+    <text x="100" y="58" text-anchor="middle" class="label-sub">seconds → minutes · atomic</text>
+    <text x="100" y="78" text-anchor="middle" class="label-mini">e.g. ad auto-kill · restock</text>
+    <text x="100" y="93" text-anchor="middle" class="label-mini">ticket auto-tag · refund</text>
+  </g>
+
+  <!-- FUNCTIONAL LOOPS -->
+  <g id="arch-node-fun" transform="translate(300,570)">
+    <rect class="node-box green-node" x="0" y="0" width="200" height="110" rx="6"/>
+    <g color="#39ff14"><use href="#ic-loop" x="170" y="8" width="20" height="20"/></g>
+    <text x="100" y="22" text-anchor="middle" class="label-main">FUNCTIONAL LOOPS</text>
+    <text x="100" y="38" text-anchor="middle" class="label-sub">· ~10 ·</text>
+    <text x="100" y="58" text-anchor="middle" class="label-sub">hours → days · cross-cutting</text>
+    <text x="100" y="78" text-anchor="middle" class="label-mini">e.g. churn risk · fit cluster</text>
+    <text x="100" y="93" text-anchor="middle" class="label-mini">dispatch rebalance</text>
+  </g>
+
+  <!-- STRATEGIC LOOPS -->
+  <g id="arch-node-str" transform="translate(540,570)">
+    <rect class="node-box green-node" x="0" y="0" width="200" height="110" rx="6"/>
+    <g color="#39ff14"><use href="#ic-loop" x="170" y="8" width="20" height="20"/></g>
+    <text x="100" y="22" text-anchor="middle" class="label-main">STRATEGIC LOOPS</text>
+    <text x="100" y="38" text-anchor="middle" class="label-sub">· 3 ·</text>
+    <text x="100" y="58" text-anchor="middle" class="label-sub">weekly → monthly · portfolio</text>
+    <text x="100" y="78" text-anchor="middle" class="label-mini">catalog mix · capital alloc</text>
+    <text x="100" y="93" text-anchor="middle" class="label-mini">headcount</text>
+  </g>
+
+  <!-- META-LOOP -->
+  <g id="arch-node-meta" transform="translate(780,530)">
+    <rect class="node-box pink-node" x="0" y="0" width="220" height="190" rx="6"/>
+    <g color="#ff4d6d"><use href="#ic-target" x="188" y="8" width="22" height="22"/></g>
+    <text x="110" y="26" text-anchor="middle" class="label-main">META-LOOP</text>
+    <text x="110" y="42" text-anchor="middle" class="label-sub">watches the decision_log</text>
+    <line x1="30" y1="58" x2="190" y2="58" stroke="rgba(255,77,109,0.25)" stroke-width="0.8"/>
+    <text x="110" y="80"  text-anchor="middle" class="label-mini">predicted vs actual outcomes</text>
+    <text x="110" y="98"  text-anchor="middle" class="label-mini">tunes policies</text>
+    <text x="110" y="116" text-anchor="middle" class="label-mini">spots prediction drift</text>
+    <text x="110" y="134" text-anchor="middle" class="label-mini">improves the loops themselves</text>
+    <line x1="30" y1="150" x2="190" y2="150" stroke="rgba(255,77,109,0.25)" stroke-width="0.8"/>
+    <text x="110" y="168" text-anchor="middle" class="label-tag" fill="#ff4d6d" letter-spacing="1.5">SELF-IMPROVEMENT</text>
+  </g>
+
+  <!-- TOOLS -->
+  <g id="arch-node-tools" transform="translate(80,775)">
+    <rect class="node-box" x="0" y="0" width="640" height="40" rx="6"/>
+    <text x="14" y="18" class="label-main" font-size="11">DETERMINISTIC TOOLS</text>
+    <text x="14" y="32" class="label-sub">Shopify · Meta Ads · Salesforce · HubSpot · Intercom · Slack · WeCom · ServiceNow · QuickBooks</text>
+    <g color="#f5a623"><use href="#ic-wrench" x="605" y="10" width="22" height="22"/></g>
+  </g>
+
+  <circle class="packet-dot" id="arch-packet-dot" r="5" fill="#f5a623" opacity="0" filter="url(#glow-amber)"/>
+</svg>
+
+<!-- ==================== VIEW 2: CTO POLITICS ==================== -->
+<svg id="diagram-cto" class="diagram" viewBox="0 0 1020 870" preserveAspectRatio="xMidYMid meet">
+  <rect width="1020" height="870" fill="url(#grid)"/>
+
+  <!-- FLOW PATHS -->
+  <!-- Helio: src → adapter → pii → ingestion -->
+  <path id="cto-p-hl-src-adapter" class="flow-path" d="M 165,200 L 165,235" marker-end="url(#arrow-dim)"/>
+  <path id="cto-p-hl-adapter-pii" class="flow-path" d="M 165,335 L 165,370" marker-end="url(#arrow-dim)"/>
+  <path id="cto-p-hl-pii-ingest" class="flow-path" d="M 165,425 L 165,475" marker-end="url(#arrow-dim)"/>
+  <!-- Northwind: src → adapter → ingestion (no pii buffer) -->
+  <path id="cto-p-nw-src-adapter" class="flow-path" d="M 510,200 L 510,235" marker-end="url(#arrow-dim)"/>
+  <path id="cto-p-nw-adapter-ingest" class="flow-path" d="M 510,335 L 510,475" marker-end="url(#arrow-dim)"/>
+  <!-- Atlas: src → adapter → ingestion (read-only) -->
+  <path id="cto-p-at-src-adapter" class="flow-path" d="M 855,200 L 855,235" marker-end="url(#arrow-dim)"/>
+  <path id="cto-p-at-adapter-ingest" class="flow-path" d="M 855,335 L 855,475" marker-end="url(#arrow-dim)"/>
+  <!-- Ingestion → Substrate -->
+  <path id="cto-p-ingest-sub" class="flow-path" d="M 510,520 L 510,560" marker-end="url(#arrow-dim)"/>
+  <!-- Substrate → Loops/Tools -->
+  <path id="cto-p-sub-loops" class="flow-path" d="M 510,668 L 510,720" marker-end="url(#arrow-dim)"/>
+  <!-- Atlas writeback: substrate → ServiceNow tool -->
+  <path id="cto-p-sub-at-sor" class="flow-path dashed" d="M 670,640 C 770,640 830,690 855,720" marker-end="url(#arrow-pink)"/>
+
+  <!-- TITLE -->
+  <text x="510" y="30" text-anchor="middle" class="label-main" font-size="13" fill="#f5a623" font-weight="700" letter-spacing="2">THREE CTOs · THREE POSTURES · ONE SUBSTRATE</text>
+  <text x="510" y="48" text-anchor="middle" class="label-sub" font-size="9">the boundary moves; the substrate stays the same shape</text>
+
+  <!-- HELIO COLUMN -->
+  <g id="cto-node-hl-src" transform="translate(40,70)">
+    <rect class="node-box cyan-node" x="0" y="0" width="250" height="130" rx="6"/>
+    <g color="#00e5cc"><use href="#ic-cloud" x="12" y="8" width="22" height="22"/></g>
+    <text x="42" y="24" class="label-group" fill="rgba(0,229,204,0.85)">HELIO · SAAS · 120</text>
+    <text x="14" y="48" class="label-mini">Postgres app DB (PII)</text>
+    <text x="14" y="62" class="label-mini">Stripe · HubSpot · Intercom</text>
+    <text x="14" y="76" class="label-mini">Snowflake (analytics)</text>
+    <rect x="14" y="86" width="222" height="34" rx="3" fill="rgba(0,229,204,0.08)" stroke="rgba(0,229,204,0.3)" stroke-width="0.8"/>
+    <g color="#00e5cc"><use href="#ic-shield" x="20" y="92" width="14" height="14"/></g>
+    <text x="38" y="100" class="label-tag" fill="#00e5cc" letter-spacing="1.2">PII-PROTECTIVE · LUKEWARM ON DB ACCESS</text>
+    <text x="38" y="114" class="label-tag" fill="rgba(0,229,204,0.7)" letter-spacing="1.2">SURVIVED 2 PII INCIDENTS</text>
+  </g>
+
+  <g id="cto-node-hl-adapter" transform="translate(40,235)">
+    <rect class="node-box cyan-node" x="0" y="0" width="250" height="100" rx="6"/>
+    <g color="#00e5cc"><use href="#ic-key" x="12" y="8" width="22" height="22"/></g>
+    <text x="42" y="24" class="label-group" fill="rgba(0,229,204,0.85)">HELIO DATA SERVICE</text>
+    <text x="14" y="46" class="label-sub" font-size="10">Helio-owned internal API</text>
+    <text x="14" y="62" class="label-mini">exposes ONLY non-PII fields</text>
+    <text x="14" y="76" class="label-mini">CTO controls the contract</text>
+    <text x="14" y="90" class="label-mini">no CDC against Postgres</text>
+  </g>
+
+  <g id="cto-node-hl-pii" transform="translate(40,370)">
+    <rect class="node-box cyan-node" x="0" y="0" width="250" height="55" rx="6"/>
+    <g color="#00e5cc"><use href="#ic-lock" x="12" y="6" width="22" height="22"/></g>
+    <text x="42" y="22" class="label-group" fill="rgba(0,229,204,0.85)">PSEUDONYMIZE / TOKENIZE</text>
+    <text x="14" y="40" class="label-mini">email/name/phone never leave perimeter</text>
+    <text x="14" y="50" class="label-mini">substrate sees account_token=h_3f9...</text>
+  </g>
+
+  <!-- NORTHWIND COLUMN -->
+  <g id="cto-node-nw-src" transform="translate(385,70)">
+    <rect class="node-box" x="0" y="0" width="250" height="130" rx="6"/>
+    <g color="#f5a623"><use href="#ic-bag" x="12" y="8" width="22" height="22"/></g>
+    <text x="42" y="24" class="label-group" fill="rgba(245,166,35,0.85)">NORTHWIND · DTC · 40</text>
+    <text x="14" y="48" class="label-mini">Shopify · Klaviyo</text>
+    <text x="14" y="62" class="label-mini">Meta/TikTok Ads · 3PLs</text>
+    <text x="14" y="76" class="label-mini">WeChat/WeCom (factories)</text>
+    <rect x="14" y="86" width="222" height="34" rx="3" fill="rgba(245,166,35,0.08)" stroke="rgba(245,166,35,0.3)" stroke-width="0.8"/>
+    <g color="#f5a623"><use href="#ic-flag" x="20" y="92" width="14" height="14"/></g>
+    <text x="38" y="100" class="label-tag" fill="#f5a623" letter-spacing="1.2">NO CTO · FOUNDER-CEO · FULL ACCESS</text>
+    <text x="38" y="114" class="label-tag" fill="rgba(245,166,35,0.7)" letter-spacing="1.2">ANALYTICS = MONDAY SPREADSHEET</text>
+  </g>
+
+  <g id="cto-node-nw-adapter" transform="translate(385,235)">
+    <rect class="node-box" x="0" y="0" width="250" height="100" rx="6"/>
+    <g color="#f5a623"><use href="#ic-arrow-right" x="12" y="8" width="22" height="22"/></g>
+    <text x="42" y="24" class="label-group" fill="rgba(245,166,35,0.85)">DIRECT CONNECTORS</text>
+    <text x="14" y="46" class="label-sub" font-size="10">no buffer service · no politics tax</text>
+    <text x="14" y="62" class="label-mini">vendor SDKs / webhooks straight in</text>
+    <text x="14" y="76" class="label-mini">substrate replaces the Monday sheet</text>
+    <text x="14" y="90" class="label-mini">first win: founder dashboard, day 30</text>
+  </g>
+
+  <!-- ATLAS COLUMN -->
+  <g id="cto-node-at-src" transform="translate(730,70)">
+    <rect class="node-box pink-node" x="0" y="0" width="250" height="130" rx="6"/>
+    <g color="#ff4d6d"><use href="#ic-briefcase" x="12" y="8" width="22" height="22"/></g>
+    <text x="42" y="24" class="label-group" fill="rgba(255,77,109,0.85)">ATLAS · SERVICES · 250</text>
+    <text x="14" y="48" class="label-mini">Salesforce · ServiceNow</text>
+    <text x="14" y="62" class="label-mini">QuickBooks</text>
+    <text x="14" y="76" class="label-mini">Custom dispatch app</text>
+    <rect x="14" y="86" width="222" height="34" rx="3" fill="rgba(255,77,109,0.08)" stroke="rgba(255,77,109,0.3)" stroke-width="0.8"/>
+    <g color="#ff4d6d"><use href="#ic-eye" x="20" y="92" width="14" height="14"/></g>
+    <text x="38" y="100" class="label-tag" fill="#ff4d6d" letter-spacing="1.2">CYNICAL CTO · 3 FAILED BI PROJECTS</text>
+    <text x="38" y="114" class="label-tag" fill="rgba(255,77,109,0.7)" letter-spacing="1.2">"SHOW ME · DON'T TOUCH ANYTHING"</text>
+  </g>
+
+  <g id="cto-node-at-adapter" transform="translate(730,235)">
+    <rect class="node-box pink-node" x="0" y="0" width="250" height="100" rx="6"/>
+    <g color="#ff4d6d"><use href="#ic-eye" x="12" y="8" width="22" height="22"/></g>
+    <text x="42" y="24" class="label-group" fill="rgba(255,77,109,0.85)">READ-ONLY ADAPTER</text>
+    <text x="14" y="46" class="label-sub" font-size="10">no writes · 90-day proof window</text>
+    <text x="14" y="62" class="label-mini">pulls from SF / SN / QB / dispatch</text>
+    <text x="14" y="76" class="label-mini">thin REST adapter for custom app</text>
+    <text x="14" y="90" class="label-mini">CTO can revoke any time</text>
+  </g>
+
+  <!-- INGESTION (shared) -->
+  <g id="cto-node-ingest" transform="translate(80,475)">
+    <rect class="node-box" x="0" y="0" width="860" height="45" rx="6"/>
+    <text x="14" y="18" class="label-main" font-size="11">INGESTION · IDENTITY RESOLUTION</text>
+    <text x="14" y="34" class="label-sub">per-portco connectors · schema contracts · canonical_id mapping</text>
+    <g color="#f5a623"><use href="#ic-funnel" x="825" y="11" width="22" height="22"/></g>
+  </g>
+
+  <!-- SUBSTRATE -->
+  <g id="cto-node-sub" transform="translate(310,560)">
+    <ellipse cx="200" cy="14" rx="200" ry="14" fill="#8b4a10" stroke="#c06020" stroke-width="1.5"/>
+    <rect x="0" y="14" width="400" height="80" fill="url(#cyl-grad)" stroke="#c06020" stroke-width="1.5"/>
+    <ellipse cx="200" cy="94" rx="200" ry="14" fill="#5a2a08" stroke="#c06020" stroke-width="1.5"/>
+    <ellipse cx="200" cy="14" rx="200" ry="14" fill="#c06020" opacity="0.5"/>
+    <text x="200" y="48" text-anchor="middle" class="label-main" font-size="17" fill="#ffd080" font-weight="700">SUBSTRATE</text>
+    <text x="200" y="66" text-anchor="middle" class="label-sub" font-size="10" fill="#ffd080" opacity="0.85">partitioned by portco · joined by canonical_id, never by PII</text>
+  </g>
+
+  <!-- LOOPS / WRITEBACKS / TOOLS -->
+  <g id="cto-node-loops" transform="translate(80,720)">
+    <rect class="node-box green-node" x="0" y="0" width="500" height="105" rx="6"/>
+    <g color="#39ff14"><use href="#ic-loop" x="468" y="8" width="22" height="22"/></g>
+    <text x="20" y="22" class="label-main">DECISION · FUNCTIONAL · STRATEGIC LOOPS</text>
+    <text x="20" y="42" class="label-sub" font-size="10">act through tool calls · log every decision · gate to humans where stakes warrant</text>
+    <line x1="20" y1="52" x2="480" y2="52" stroke="rgba(57,255,20,0.2)"/>
+    <text x="20" y="70" class="label-mini">Northwind: autonomous on small spend (founder watches log)</text>
+    <text x="20" y="84" class="label-mini">Helio: writes only via Helio-approved API surface</text>
+    <text x="20" y="98" class="label-mini">Atlas: PROPOSES · dispatcher confirms (90-day proof)</text>
+  </g>
+
+  <g id="cto-node-at-sor" transform="translate(680,720)">
+    <rect class="node-box pink-node" x="0" y="0" width="260" height="105" rx="6"/>
+    <g color="#ff4d6d"><use href="#ic-briefcase" x="228" y="8" width="22" height="22"/></g>
+    <text x="20" y="22" class="label-main">ATLAS WRITEBACK</text>
+    <text x="20" y="38" class="label-sub" font-size="10">writes go INTO the system of record</text>
+    <line x1="20" y1="48" x2="240" y2="48" stroke="rgba(255,77,109,0.2)"/>
+    <text x="20" y="66" class="label-mini">ServiceNow: dispatch reschedules</text>
+    <text x="20" y="80" class="label-mini">Salesforce: account flags</text>
+    <text x="20" y="94" class="label-mini">substrate ≠ parallel source of truth</text>
+  </g>
+
+  <!-- DE-RISK FOOTER -->
+  <g transform="translate(40,840)">
+    <text x="0" y="0" class="label-tag" fill="#f5a623" letter-spacing="2" font-size="9">DE-RISK PATTERN ·</text>
+    <text x="130" y="0" class="label-tag" fill="rgba(245,166,35,0.7)" letter-spacing="1.5" font-size="9">portcos own the boundary · substrate adapts to politics · audit log makes trust earnable</text>
+  </g>
+
+  <circle class="packet-dot" id="cto-packet-dot" r="5" fill="#f5a623" opacity="0" filter="url(#glow-amber)"/>
+</svg>
+
+<!-- ==================== VIEW 3: LOOP INTERNALS ==================== -->
+<svg id="diagram-loop" class="diagram" viewBox="0 0 1020 870" preserveAspectRatio="xMidYMid meet">
+  <rect width="1020" height="870" fill="url(#grid)"/>
+
+  <!-- TITLE -->
+  <text x="510" y="28" text-anchor="middle" class="label-main" font-size="13" fill="#f5a623" font-weight="700" letter-spacing="2">INSIDE A LOOP · SENSE → DECIDE → ACT → LEARN</text>
+  <text x="510" y="46" text-anchor="middle" class="label-sub" font-size="9">worked example: northwind returns/fit loop · functional altitude · 4-hour cadence</text>
+
+  <!-- TOP SUBSTRATE (reads source) -->
+  <g id="loop-node-sub-top" transform="translate(80,70)">
+    <ellipse cx="100" cy="14" rx="100" ry="12" fill="#8b4a10" stroke="#c06020" stroke-width="1.3"/>
+    <rect x="0" y="14" width="200" height="50" fill="url(#cyl-grad)" stroke="#c06020" stroke-width="1.3"/>
+    <ellipse cx="100" cy="64" rx="100" ry="12" fill="#5a2a08" stroke="#c06020" stroke-width="1.3"/>
+    <ellipse cx="100" cy="14" rx="100" ry="12" fill="#c06020" opacity="0.5"/>
+    <text x="100" y="34" text-anchor="middle" class="label-main" font-size="13" fill="#ffd080" font-weight="700">SUBSTRATE</text>
+    <text x="100" y="50" text-anchor="middle" class="label-sub" font-size="9" fill="#ffd080" opacity="0.85">read</text>
+    <text x="100" y="98" text-anchor="middle" class="label-mini" fill="rgba(232,213,160,0.7)">orders · order_lines</text>
+    <text x="100" y="110" text-anchor="middle" class="label-mini" fill="rgba(232,213,160,0.7)">returns · return_lines</text>
+  </g>
+
+  <!-- POLICIES (above Decide) -->
+  <g id="loop-node-policies" transform="translate(330,90)">
+    <rect class="node-box pink-node" x="0" y="0" width="180" height="80" rx="6" stroke-dasharray="4,3"/>
+    <g color="#ff4d6d"><use href="#ic-flag" x="148" y="8" width="22" height="22"/></g>
+    <text x="14" y="22" class="label-main">POLICIES</text>
+    <text x="14" y="38" class="label-sub" font-size="9">written by Strategic loops</text>
+    <text x="14" y="54" class="label-mini">fit_threshold = 0.18</text>
+    <text x="14" y="66" class="label-mini">approved_callouts = [...]</text>
+  </g>
+
+  <!-- TOOLS (above Act) -->
+  <g id="loop-node-tools" transform="translate(630,90)">
+    <rect class="node-box" x="0" y="0" width="180" height="80" rx="6"/>
+    <g color="#f5a623"><use href="#ic-wrench" x="148" y="8" width="22" height="22"/></g>
+    <text x="14" y="22" class="label-main">TOOLS</text>
+    <text x="14" y="38" class="label-sub" font-size="9">deterministic · named · typed</text>
+    <text x="14" y="54" class="label-mini">shopify.update_pdp()</text>
+    <text x="14" y="66" class="label-mini">wecom.notify_factory()</text>
+  </g>
+
+  <!-- POLICY → DECIDE arrow -->
+  <path id="loop-p-policies-decide" class="flow-path dashed" d="M 420,170 L 420,220" marker-end="url(#arrow-pink)"/>
+  <!-- TOOLS → ACT arrow -->
+  <path id="loop-p-tools-act" class="flow-path" d="M 720,170 L 720,220" marker-end="url(#arrow-dim)"/>
+
+  <!-- SUBSTRATE TOP → SENSE -->
+  <path id="loop-p-sub-sense" class="flow-path" d="M 180,148 L 180,220" marker-end="url(#arrow-dim)"/>
+
+  <!-- SENSE → DECIDE -->
+  <path id="loop-p-sense-decide" class="flow-path" d="M 280,260 L 340,260" marker-end="url(#arrow-dim)"/>
+  <!-- DECIDE → GATE -->
+  <path id="loop-p-decide-gate" class="flow-path" d="M 500,260 L 540,260" marker-end="url(#arrow-dim)"/>
+  <!-- GATE → ACT -->
+  <path id="loop-p-gate-act" class="flow-path" d="M 670,260 L 700,260" marker-end="url(#arrow-dim)"/>
+  <!-- ACT → LEARN -->
+  <path id="loop-p-act-learn" class="flow-path" d="M 820,260 L 880,260" marker-end="url(#arrow-dim)"/>
+
+  <!-- LEARN → SUBSTRATE BOTTOM (writeback curve into right edge of cylinder) -->
+  <path id="loop-p-learn-sub" class="flow-path" d="M 940,300 C 940,380 820,424 712,424" marker-end="url(#arrow-dim)"/>
+
+  <!-- META-LOOP back to POLICIES (out of left edge of cylinder, single smooth curve up into Policies bottom) -->
+  <path id="loop-p-sub-policies" class="flow-path dashed" d="M 308,424 C 180,400 160,200 380,170" marker-end="url(#arrow-cyan)"/>
+
+  <!-- SENSE -->
+  <g id="loop-node-sense" transform="translate(80,220)">
+    <rect class="node-box green-node" x="0" y="0" width="200" height="80" rx="6"/>
+    <text x="100" y="22" text-anchor="middle" class="label-main" font-size="13">SENSE</text>
+    <text x="100" y="38" text-anchor="middle" class="label-sub" font-size="9">reads joined view · detects pattern</text>
+    <line x1="20" y1="46" x2="180" y2="46" stroke="rgba(57,255,20,0.15)"/>
+    <text x="100" y="60" text-anchor="middle" class="label-mini">return_rate(2w) &gt; threshold</text>
+    <text x="100" y="72" text-anchor="middle" class="label-mini">→ 14 SKUs match</text>
+  </g>
+
+  <!-- DECIDE -->
+  <g id="loop-node-decide" transform="translate(340,220)">
+    <rect class="node-box green-node" x="0" y="0" width="160" height="80" rx="6"/>
+    <text x="80" y="22" text-anchor="middle" class="label-main" font-size="13">DECIDE</text>
+    <text x="80" y="38" text-anchor="middle" class="label-sub" font-size="9">applies policy · proposes action</text>
+    <line x1="16" y1="46" x2="144" y2="46" stroke="rgba(57,255,20,0.15)"/>
+    <text x="80" y="60" text-anchor="middle" class="label-mini">update_pdp(sku, callout)</text>
+    <text x="80" y="72" text-anchor="middle" class="label-mini">never writes free prose</text>
+  </g>
+
+  <!-- GATE -->
+  <g id="loop-node-gate" transform="translate(540,205)">
+    <ellipse cx="65" cy="55" rx="65" ry="55" class="node-box pink-node"/>
+    <text x="65" y="48" text-anchor="middle" class="label-main" font-size="13">GATE</text>
+    <text x="65" y="64" text-anchor="middle" class="label-sub" font-size="9">customer-visible</text>
+    <text x="65" y="76" text-anchor="middle" class="label-sub" font-size="9">→ human approves</text>
+  </g>
+
+  <!-- ACT -->
+  <g id="loop-node-act" transform="translate(700,220)">
+    <rect class="node-box green-node" x="0" y="0" width="120" height="80" rx="6"/>
+    <text x="60" y="22" text-anchor="middle" class="label-main" font-size="13">ACT</text>
+    <text x="60" y="38" text-anchor="middle" class="label-sub" font-size="9">tool calls only</text>
+    <line x1="14" y1="46" x2="106" y2="46" stroke="rgba(57,255,20,0.15)"/>
+    <text x="60" y="60" text-anchor="middle" class="label-mini">11 SKUs · Shopify</text>
+    <text x="60" y="72" text-anchor="middle" class="label-mini">4 SKUs · WeCom</text>
+  </g>
+
+  <!-- LEARN -->
+  <g id="loop-node-learn" transform="translate(880,220)">
+    <rect class="node-box green-node" x="0" y="0" width="120" height="80" rx="6"/>
+    <text x="60" y="22" text-anchor="middle" class="label-main" font-size="13">LEARN</text>
+    <text x="60" y="38" text-anchor="middle" class="label-sub" font-size="9">writes decision row</text>
+    <line x1="14" y1="46" x2="106" y2="46" stroke="rgba(57,255,20,0.15)"/>
+    <text x="60" y="60" text-anchor="middle" class="label-mini">predicted: -2pp</text>
+    <text x="60" y="72" text-anchor="middle" class="label-mini">check_due: +60d</text>
+  </g>
+
+  <!-- BOTTOM SUBSTRATE (writes / decisions table) -->
+  <g id="loop-node-sub-bot" transform="translate(310,380)">
+    <ellipse cx="200" cy="14" rx="200" ry="14" fill="#8b4a10" stroke="#c06020" stroke-width="1.5"/>
+    <rect x="0" y="14" width="400" height="60" fill="url(#cyl-grad)" stroke="#c06020" stroke-width="1.5"/>
+    <ellipse cx="200" cy="74" rx="200" ry="14" fill="#5a2a08" stroke="#c06020" stroke-width="1.5"/>
+    <ellipse cx="200" cy="14" rx="200" ry="14" fill="#c06020" opacity="0.5"/>
+    <text x="200" y="38" text-anchor="middle" class="label-main" font-size="14" fill="#ffd080" font-weight="700">SUBSTRATE · decisions table</text>
+    <text x="200" y="55" text-anchor="middle" class="label-sub" font-size="9" fill="#ffd080" opacity="0.85">actor · evidence · rationale · predicted · outcome · actual</text>
+  </g>
+
+  <!-- META-LOOP CALLOUT -->
+  <g id="loop-node-meta-callout" transform="translate(40,380)">
+    <rect class="node-box pink-node" x="0" y="0" width="240" height="80" rx="6" stroke-dasharray="4,3"/>
+    <g color="#ff4d6d"><use href="#ic-target" x="208" y="8" width="22" height="22"/></g>
+    <text x="14" y="22" class="label-main">META-LOOP TUNES POLICIES</text>
+    <text x="14" y="38" class="label-sub" font-size="9">predicted vs actual outcomes</text>
+    <text x="14" y="54" class="label-mini">if drift &gt; 40% over 3 weeks →</text>
+    <text x="14" y="66" class="label-mini">retune fit_threshold automatically</text>
+  </g>
+
+  <!-- WORKED EXAMPLE — RETURNS/FIT -->
+  <g transform="translate(40,500)">
+    <rect class="node-box" x="0" y="0" width="940" height="220" rx="6" fill="rgba(20,14,4,0.7)"/>
+    <text x="20" y="24" class="label-tag" fill="#f5a623" letter-spacing="2" font-size="9">WORKED EXAMPLE · RETURNS/FIT LOOP · NORTHWIND</text>
+    <line x1="20" y1="32" x2="920" y2="32" stroke="rgba(245,166,35,0.2)"/>
+
+    <!-- 5 columns -->
+    <g transform="translate(20,46)">
+      <text x="0" y="0" class="label-group" fill="#39ff14" letter-spacing="1.5" font-size="9">SENSE</text>
+      <text x="0" y="18" class="label-mini" fill="rgba(232,213,160,0.85)">runs every 4h · queries</text>
+      <text x="0" y="32" class="label-mini" fill="rgba(232,213,160,0.85)">joined view from substrate</text>
+      <text x="0" y="50" class="label-sub" font-size="8.5">SELECT sku, return_rate</text>
+      <text x="0" y="62" class="label-sub" font-size="8.5">FROM returns_2w_view</text>
+      <text x="0" y="74" class="label-sub" font-size="8.5">WHERE rate &gt; threshold</text>
+      <text x="0" y="92" class="label-mini">→ 14 candidate SKUs</text>
+    </g>
+
+    <g transform="translate(200,46)">
+      <text x="0" y="0" class="label-group" fill="#39ff14" letter-spacing="1.5" font-size="9">DECIDE</text>
+      <text x="0" y="18" class="label-mini" fill="rgba(232,213,160,0.85)">policy applied:</text>
+      <text x="0" y="32" class="label-mini" fill="rgba(232,213,160,0.85)">approved fit callouts only</text>
+      <text x="0" y="50" class="label-sub" font-size="8.5">for sku in candidates:</text>
+      <text x="0" y="62" class="label-sub" font-size="8.5">  callout = pick_from(</text>
+      <text x="0" y="74" class="label-sub" font-size="8.5">    APPROVED_CALLOUTS)</text>
+      <text x="0" y="92" class="label-mini">→ "Runs small — size up"</text>
+    </g>
+
+    <g transform="translate(390,46)">
+      <text x="0" y="0" class="label-group" fill="#ff4d6d" letter-spacing="1.5" font-size="9">GATE</text>
+      <text x="0" y="18" class="label-mini" fill="rgba(232,213,160,0.85)">customer-visible change</text>
+      <text x="0" y="32" class="label-mini" fill="rgba(232,213,160,0.85)">→ slack approval</text>
+      <text x="0" y="50" class="label-sub" font-size="8.5">@merchandising-lead</text>
+      <text x="0" y="62" class="label-sub" font-size="8.5">14 SKUs proposed</text>
+      <text x="0" y="74" class="label-sub" font-size="8.5">approves: 11 · removes: 3</text>
+      <text x="0" y="92" class="label-mini">(3 already on redesign)</text>
+    </g>
+
+    <g transform="translate(580,46)">
+      <text x="0" y="0" class="label-group" fill="#39ff14" letter-spacing="1.5" font-size="9">ACT</text>
+      <text x="0" y="18" class="label-mini" fill="rgba(232,213,160,0.85)">deterministic tool calls</text>
+      <text x="0" y="32" class="label-mini" fill="rgba(232,213,160,0.85)">no creative interpretation</text>
+      <text x="0" y="50" class="label-sub" font-size="8.5">shopify.update_pdp(</text>
+      <text x="0" y="62" class="label-sub" font-size="8.5">  sku, callout) × 11</text>
+      <text x="0" y="74" class="label-sub" font-size="8.5">wecom.notify_factory(</text>
+      <text x="0" y="86" class="label-sub" font-size="8.5">  sku, sizing) × 4</text>
+      <text x="0" y="104" class="label-mini">all 200 OK · ~2.1s</text>
+    </g>
+
+    <g transform="translate(770,46)">
+      <text x="0" y="0" class="label-group" fill="#39ff14" letter-spacing="1.5" font-size="9">LEARN</text>
+      <text x="0" y="18" class="label-mini" fill="rgba(232,213,160,0.85)">one row per loop run</text>
+      <text x="0" y="32" class="label-mini" fill="rgba(232,213,160,0.85)">in decisions table</text>
+      <text x="0" y="50" class="label-sub" font-size="8.5">actor=returns-fit-loop</text>
+      <text x="0" y="62" class="label-sub" font-size="8.5">predicted=-2pp</text>
+      <text x="0" y="74" class="label-sub" font-size="8.5">check_due=+60d</text>
+      <text x="0" y="92" class="label-mini">meta-loop will verify</text>
+    </g>
+
+    <line x1="20" y1="180" x2="920" y2="180" stroke="rgba(245,166,35,0.15)"/>
+    <text x="20" y="200" class="label-tag" fill="#f5a623" letter-spacing="2" font-size="9">INVARIANT ·</text>
+    <text x="100" y="200" class="label-tag" fill="rgba(245,166,35,0.7)" letter-spacing="1.2" font-size="9">cadence · blast radius · who gates · which tools — all vary. The 4-stage shape does not.</text>
+  </g>
+
+  <circle class="packet-dot" id="loop-packet-dot" r="5" fill="#f5a623" opacity="0" filter="url(#glow-amber)"/>
+</svg>
+
+</div>
+
+<div id="controls">
+  <button class="ctrl-btn icon" id="btn-reset" title="Reset">↺</button>
+  <button class="ctrl-btn" id="btn-prev">◀ Prev</button>
+  <button class="ctrl-btn" id="btn-next">Next ▶</button>
+  <span id="step-counter">Step 0 / 8</span>
+  <div id="progress-bar-wrap">
+    <div id="progress-bar" style="width:0%"></div>
+  </div>
+  <button id="path-toggle">Scenario: Decision</button>
+</div>
+
+<script>
+// ============ STATE ============
+let currentStep = 0;
+let viewIdx = 0;
+let scenarioIdx = 0;
+
+const VIEWS = ['Architecture', 'CTOPolitics', 'LoopInternals'];
+
+const VIEW_CONFIG = {
+  Architecture: {
+    svgId: 'diagram-arch',
+    packetId: 'arch-packet-dot',
+    scenarios: ['Decision', 'Functional', 'Strategic'],
+    scenarioLabels: {
+      Decision: 'DECISION LOOP · NORTHWIND',
+      Functional: 'FUNCTIONAL LOOP · HELIO',
+      Strategic: 'STRATEGIC LOOP · MERIDIAN + META'
+    },
+    nodes: {
+      hl:'arch-node-hl', nw:'arch-node-nw', at:'arch-node-at',
+      ingest:'arch-node-ingest', idr:'arch-node-idr',
+      sub:'arch-node-sub', dlog:'arch-node-dlog',
+      dec:'arch-node-dec', fun:'arch-node-fun', str:'arch-node-str', meta:'arch-node-meta',
+      tools:'arch-node-tools'
+    },
+    paths: {
+      hl_ingest:'arch-p-hl-ingest', nw_ingest:'arch-p-nw-ingest', at_ingest:'arch-p-at-ingest',
+      ingest_idr:'arch-p-ingest-idr', idr_sub:'arch-p-idr-sub',
+      sub_dlog:'arch-p-sub-dlog', dlog_sub:'arch-p-dlog-sub',
+      sub_dec:'arch-p-sub-dec', sub_fun:'arch-p-sub-fun', sub_str:'arch-p-sub-str',
+      dec_tools:'arch-p-dec-tools', fun_tools:'arch-p-fun-tools', str_tools:'arch-p-str-tools',
+      str_fun:'arch-p-str-fun', fun_dec:'arch-p-fun-dec',
+      dec_dlog:'arch-p-dec-dlog', fun_dlog:'arch-p-fun-dlog', str_dlog:'arch-p-str-dlog',
+      dlog_meta:'arch-p-dlog-meta',
+      meta_dec:'arch-p-meta-dec', meta_fun:'arch-p-meta-fun', meta_str:'arch-p-meta-str'
+    }
+  },
+  CTOPolitics: {
+    svgId: 'diagram-cto',
+    packetId: 'cto-packet-dot',
+    scenarios: ['Helio', 'Northwind', 'Atlas'],
+    scenarioLabels: {
+      Helio:     'CTO POLITICS · HELIO (PII-PROTECTIVE)',
+      Northwind: 'CTO POLITICS · NORTHWIND (NO CTO)',
+      Atlas:     'CTO POLITICS · ATLAS (READ-ONLY FIRST)'
+    },
+    nodes: {
+      hl_src:'cto-node-hl-src',         hl_adapter:'cto-node-hl-adapter', hl_pii:'cto-node-hl-pii',
+      nw_src:'cto-node-nw-src',         nw_adapter:'cto-node-nw-adapter',
+      at_src:'cto-node-at-src',         at_adapter:'cto-node-at-adapter', at_sor:'cto-node-at-sor',
+      ingest:'cto-node-ingest',         sub:'cto-node-sub',                loops:'cto-node-loops'
+    },
+    paths: {
+      hl_src_adapter:'cto-p-hl-src-adapter',
+      hl_adapter_pii:'cto-p-hl-adapter-pii',
+      hl_pii_ingest:'cto-p-hl-pii-ingest',
+      nw_src_adapter:'cto-p-nw-src-adapter',
+      nw_adapter_ingest:'cto-p-nw-adapter-ingest',
+      at_src_adapter:'cto-p-at-src-adapter',
+      at_adapter_ingest:'cto-p-at-adapter-ingest',
+      ingest_sub:'cto-p-ingest-sub',
+      sub_loops:'cto-p-sub-loops',
+      sub_at_sor:'cto-p-sub-at-sor'
+    }
+  },
+  LoopInternals: {
+    svgId: 'diagram-loop',
+    packetId: 'loop-packet-dot',
+    scenarios: ['ReturnsFit'],
+    scenarioLabels: {
+      ReturnsFit: 'LOOP INTERNALS · RETURNS/FIT (NORTHWIND)'
+    },
+    nodes: {
+      sub_top:'loop-node-sub-top', sub_bot:'loop-node-sub-bot',
+      policies:'loop-node-policies', tools:'loop-node-tools',
+      sense:'loop-node-sense', decide:'loop-node-decide',
+      gate:'loop-node-gate',   act:'loop-node-act',
+      learn:'loop-node-learn', meta_callout:'loop-node-meta-callout'
+    },
+    paths: {
+      sub_sense:'loop-p-sub-sense',
+      sense_decide:'loop-p-sense-decide',
+      policies_decide:'loop-p-policies-decide',
+      decide_gate:'loop-p-decide-gate',
+      gate_act:'loop-p-gate-act',
+      tools_act:'loop-p-tools-act',
+      act_learn:'loop-p-act-learn',
+      learn_sub:'loop-p-learn-sub',
+      sub_policies:'loop-p-sub-policies'
+    }
+  }
+};
+
+// ============ SCENARIO STEPS ============
+const SCENARIO_STEPS = {
+  // -------- ARCHITECTURE --------
+  Decision: [
+    { phase:'PHASE 1 · SENSE', title:'Meta Ads pushes performance data',
+      desc:'Ad metrics for creative <code>ABC-77</code> stream in through Northwind\'s Meta connector. The creative\'s 48-hour CAC just crossed the kill ceiling — but nothing knows that yet. The substrate just sees a new row landing.',
+      nodes:['nw','ingest'], paths:['nw_ingest'] },
+    { phase:'PHASE 1 · SENSE', title:'Ingestion normalizes the event',
+      desc:'The Northwind connector maps the Meta payload onto the substrate schema contract — column names, types, units. No business logic, no enrichment. Just shape.',
+      nodes:['ingest'], paths:[] },
+    { phase:'PHASE 1 · SENSE', title:'Identity Resolution joins to canonical_id',
+      desc:'Meta\'s <code>creative_id</code> is mapped to Northwind\'s <code>canonical_creative_id</code> via the per-source mapping table. Same creative across Meta and TikTok now joins on the same canonical ID.',
+      nodes:['ingest','idr'], paths:['ingest_idr'] },
+    { phase:'PHASE 1 · SENSE', title:'Row lands in the substrate',
+      desc:'A new row is appended to <code>ad_performance_minute</code>, partition=<code>northwind</code>. The substrate is now consistent and queryable.',
+      nodes:['idr','sub'], paths:['idr_sub'] },
+    { phase:'PHASE 2 · DECIDE', title:'Decision loop senses the breach',
+      desc:'The <code>ad-cac-ceiling</code> loop polls the rolling 48h window every minute. Creative ABC-77\'s CAC just hit <code>$42</code> — policy ceiling is <code>$35</code>.',
+      nodes:['sub','dec'], paths:['sub_dec'] },
+    { phase:'PHASE 2 · DECIDE', title:'Apply policy · skip the gate',
+      desc:'Policy: auto-kill on 48h breach when total spend &lt; <code>$5k</code>. Current spend: <code>$3.2k</code>. The loop proposes <code>PAUSE_CREATIVE(ABC-77)</code>. No human gate — this is within the auto-kill budget. Low blast radius, atomic decision.',
+      nodes:['dec'], paths:[] },
+    { phase:'PHASE 3 · ACT', title:'Pause via deterministic tool call',
+      desc:'Tool call: <code>meta_ads.pause(creative="ABC-77")</code>. Returns 200 OK in 380ms. No creative interpretation — the loop only ever calls exact, named tools.',
+      nodes:['dec','tools'], paths:['dec_tools'] },
+    { phase:'PHASE 4 · LEARN', title:'Write-back to decision_log',
+      desc:'The loop writes one row: <code>decision_id</code>, <code>actor=ad-cac-ceiling-loop</code>, evidence refs (S3 pointers to the 48h window), rationale, action taken, <code>predicted_outcome=-$840 wasted spend over 7d</code>, and <code>outcome_check_due=+7d</code>. This is what makes the next cycle smarter.',
+      nodes:['dec','dlog'], paths:['dec_dlog'] }
+  ],
+  Functional: [
+    { phase:'PHASE 1 · SENSE', title:'Three independent Helio signals stream in',
+      desc:'Postgres usage CDC, Intercom sentiment events, and HubSpot deal-staleness updates — three independent streams from Helio land in the same minute. No single source tells the full story.',
+      nodes:['hl','ingest'], paths:['hl_ingest'] },
+    { phase:'PHASE 1 · SENSE', title:'Schema contracts hold',
+      desc:'Each source maps onto a different substrate table: <code>usage_events</code>, <code>ticket_sentiment</code>, <code>deal_state</code>. No source format leaks past the connector. Helio\'s PII-protective CTO appreciates this.',
+      nodes:['ingest'], paths:[] },
+    { phase:'PHASE 1 · SENSE', title:'Identity Resolution joins them',
+      desc:'All three rows are tagged with the same <code>canonical_account_id</code> via deterministic match (email + workspace domain) bootstrapped earlier. Now joinable across signals.',
+      nodes:['ingest','idr'], paths:['ingest_idr'] },
+    { phase:'PHASE 1 · SENSE', title:'Joined view available in the substrate',
+      desc:'The materialized view <code>account_health_daily</code> refreshes. The substrate now holds a cross-source picture that none of the source systems individually has.',
+      nodes:['idr','sub'], paths:['idr_sub'] },
+    { phase:'PHASE 2 · DECIDE', title:'Functional loop spots a pattern',
+      desc:'The <code>churn-risk-funnel</code> loop runs every 4h. 14 accounts have crossed the joint threshold: usage drop &gt; 30% <strong>and</strong> sentiment &lt; 0.4 <strong>and</strong> deal stale &gt; 21d. Decision loops never see this — they each only watch one signal.',
+      nodes:['sub','fun'], paths:['sub_fun'] },
+    { phase:'PHASE 3 · GATE', title:'CSM lead reviews the slate',
+      desc:'This is customer-facing and relationship-sensitive — the policy requires a human gate. The loop posts a Slack approval with the 14 accounts and proposed playbook. CSM lead approves 12, removes 2 (already in a separate workstream).',
+      nodes:['fun'], paths:[] },
+    { phase:'PHASE 3 · ACT', title:'Fan-out: HubSpot tags + Intercom outreach',
+      desc:'Two deterministic tool calls — <code>hubspot.add_tag("churn-risk-q3")</code> for the 12 approved accounts, then <code>intercom.send_sequence("retention-v3")</code>. The fan-out is logged as one functional action, not 24 atomic ones.',
+      nodes:['fun','tools'], paths:['fun_tools'] },
+    { phase:'PHASE 4 · LEARN', title:'Pattern + prediction written to decision_log',
+      desc:'One <code>functional_decision</code> row with all 12 affected accounts, the joint-threshold rule version, evidence refs, predicted impact (<code>+6pp retention over 60d</code>), and <code>outcome_check_due=+60d</code>. The meta-loop will check this later.',
+      nodes:['fun','dlog'], paths:['fun_dlog'] }
+  ],
+  Strategic: [
+    { phase:'PHASE 1 · SENSE', title:'Substrate-wide rollups for the strategic loop',
+      desc:'The Q3 catalog-and-capital loop reads cross-portco rollups: Helio NRR, Northwind contribution margin by cohort, Atlas dispatch utilization. <strong>Only possible because all three portcos sit in one substrate.</strong> An analytics warehouse would stop here.',
+      nodes:['sub','str'], paths:['sub_str'] },
+    { phase:'PHASE 2 · DECIDE', title:'Propose Q3 reallocation',
+      desc:'Helio NRR is ahead of plan. Atlas dispatch tech is dilutive. Northwind outerwear cohort shows +18% LTV. Loop proposes: <strong>+$1.2M to Northwind outerwear buy, –$800k Atlas dispatch tech, hold Helio</strong>.',
+      nodes:['str'], paths:[] },
+    { phase:'PHASE 3 · GATE', title:'CEO sign-off required',
+      desc:'Strategic loops always gate to founder/CEO level. Proposal posted with rollups, predicted impact (<code>+4% portfolio EBITDA</code>), and dissent ledger (Atlas CTO\'s pushback noted, with substrate evidence linked).',
+      nodes:['str'], paths:[] },
+    { phase:'PHASE 4 · ACT (POLICY DOWN)', title:'Policy update flows DOWN to functional loops',
+      desc:'New constraints written to <code>policy_state</code>: outerwear inventory floor +30%, Atlas dispatch automation roadmap paused. Functional loops now operate within the new envelope.',
+      nodes:['str','fun'], paths:['str_fun'] },
+    { phase:'PHASE 4 · ACT (POLICY DOWN)', title:'Decision loops pick up new thresholds',
+      desc:'The ad-budget decision loop\'s CAC ceiling lifts for outerwear SKUs only. Restock-trigger loop\'s safety-stock multiplier updates. <strong>No human touched any decision loop.</strong> Policy propagated.',
+      nodes:['fun','dec'], paths:['fun_dec'] },
+    { phase:'PHASE 5 · LEARN', title:'Strategic decision written to decision_log',
+      desc:'One <code>strategic_decision</code> row: <code>actor=q3-catalog-loop</code>, <code>gate=ceo_approval</code>, evidence refs to cohort-margin parquet, <code>predicted_outcome=+4% EBITDA</code>, <code>outcome_check_due=2026-09-30</code>.',
+      nodes:['str','dlog'], paths:['str_dlog'] },
+    { phase:'PHASE 6 · META-LOOP', title:'Meta-loop reads the log',
+      desc:'Runs nightly across <code>decision_log</code>. Joins each closed decision\'s prediction with its actual outcome. Spots three Atlas dispatch decision loops whose predictions overshot reality by &gt; 40% three weeks running. Drift detected.',
+      nodes:['dlog','meta'], paths:['dlog_meta'] },
+    { phase:'PHASE 6 · META-LOOP', title:'Meta-loop tunes the drifting loops',
+      desc:'Proposes a policy tuning: lower the rate-multiplier on those three loops by 25%, shorten the outcome-check window. Auto-applies (within meta-loop\'s authority) and notes the change in <code>policy_state</code>. <strong>The system has just improved itself.</strong>',
+      nodes:['meta','dec'], paths:['meta_dec'] }
+  ],
+
+  // -------- CTO POLITICS --------
+  Helio: [
+    { phase:'POSTURE', title:'PII-protective CTO · lukewarm on DB access',
+      desc:'Helio\'s CTO survived two PII incidents. They will not give the substrate raw access to the Postgres app DB. They\'re <strong>lukewarm on giving access at all</strong>. The default answer is no — and getting to yes requires a contract they control.',
+      nodes:['hl_src'], paths:[] },
+    { phase:'BOUNDARY', title:'A Helio-owned service exposes only what the substrate needs',
+      desc:'Helio engineers stand up an internal API — <strong>Helio Data Service</strong> — that returns only non-PII fields: usage metrics, pseudonymized account IDs, sentiment scores. The substrate\'s Helio connector hits this API. <strong>No CDC against Postgres. Helio controls the contract.</strong>',
+      nodes:['hl_src','hl_adapter'], paths:['hl_src_adapter'] },
+    { phase:'BOUNDARY', title:'Pseudonymize before the boundary',
+      desc:'Email, name, phone never leave Helio\'s perimeter. The substrate sees <code>account_token=h_3f9...</code>, never <code>jane@acme.com</code>. The reversal lookup table stays inside Helio. The substrate is structurally incapable of leaking PII it never received.',
+      nodes:['hl_adapter','hl_pii'], paths:['hl_adapter_pii'] },
+    { phase:'INGESTION', title:'Connector reads from the Helio Data Service',
+      desc:'The substrate\'s Helio connector calls the API, not the database. Identity resolution joins on <code>canonical_account_id</code>, never on PII. Schema contracts catch any drift before rows land.',
+      nodes:['hl_pii','ingest'], paths:['hl_pii_ingest'] },
+    { phase:'SUBSTRATE', title:'Helio rows land partitioned',
+      desc:'<code>account_health_daily</code> materializes from non-PII signals. Joinable to Northwind and Atlas by <code>canonical_id</code>, never by PII. Functional loops can ask "which Helio accounts are at churn risk" — without ever seeing a name.',
+      nodes:['ingest','sub'], paths:['ingest_sub'] },
+    { phase:'LOOPS', title:'Loops act through Helio\'s approved API surface',
+      desc:'When loops need to write — flag an account, send an Intercom sequence — they call tools that route through Helio-approved endpoints. <strong>No bypass of Helio\'s control plane.</strong> If Helio revokes the contract tomorrow, no rows are stranded; they just stop being refreshed.',
+      nodes:['sub','loops'], paths:['sub_loops'] },
+    { phase:'DE-RISK', title:'What Helio\'s CTO retains',
+      desc:'Audit log of every field the substrate ever read. Kill switch that disables the adapter in one click. Quarterly contract review. <strong>Politics is honored — and the substrate still works.</strong> The boundary is not a compromise; it\'s the design.',
+      nodes:['hl_adapter','hl_pii','sub'], paths:[] }
+  ],
+  Northwind: [
+    { phase:'POSTURE', title:'No CTO. Founder-CEO. Monday spreadsheet.',
+      desc:'Analytics today is a Google Sheet someone updates Monday morning. The founder is hungry for visibility but has <strong>no opinion on architecture</strong>. There\'s nobody to say no to a connector. The risk is not politics — it\'s that nothing gets owned and everything sprawls.',
+      nodes:['nw_src'], paths:[] },
+    { phase:'ADAPTER', title:'Direct connectors. No buffer service.',
+      desc:'Shopify, Klaviyo, Meta/TikTok Ads, 3PLs, WeChat — connectors plug straight in via vendor SDKs and webhooks. No Helio-style buffer. <strong>No politics tax.</strong> The cost of moving fast here is governance discipline we have to add ourselves.',
+      nodes:['nw_src','nw_adapter'], paths:['nw_src_adapter'] },
+    { phase:'INGESTION', title:'Substrate replaces the Monday spreadsheet',
+      desc:'Day-30 win: founder opens a dashboard, sees yesterday\'s contribution margin by SKU. The Monday-morning sheet ritual ends. <strong>This is the trust deposit</strong> we spend later when loops want to act autonomously.',
+      nodes:['nw_adapter','ingest','sub'], paths:['nw_adapter_ingest','ingest_sub'] },
+    { phase:'LOOPS', title:'Loops act directly via tool calls',
+      desc:'Ad auto-kill, restock triggers, 3PL-rebalance — these talk to Shopify/Meta APIs without a human in the path. Atomic, low blast radius, fast feedback. The founder watches the decision_log scroll like a tape — and trusts it because every row is auditable.',
+      nodes:['sub','loops'], paths:['sub_loops'] },
+    { phase:'DE-RISK', title:'Founder visibility on every loop',
+      desc:'Per-loop kill switches in a single panel. Hard-coded spend ceilings (<code>$5k/loop/week</code>). Slack pings when any loop hits 80% of its ceiling. <strong>Trust grows as the log fills.</strong> Without a CTO, the discipline has to be built into the substrate itself.',
+      nodes:['loops'], paths:[] }
+  ],
+  Atlas: [
+    { phase:'POSTURE', title:'Cynical CTO. Three failed BI projects. Read-only first.',
+      desc:'Atlas\'s CTO has seen this movie before — vendors promised AI/BI/data lakes, Atlas paid, nothing shipped. The default posture is <strong>"show me, don\'t touch anything"</strong>. The CTO is not the obstacle; the obstacle is earning the right to write.',
+      nodes:['at_src'], paths:[] },
+    { phase:'ADAPTER', title:'Read-only adapter — no writes for now',
+      desc:'The Atlas connector reads job data from ServiceNow, accounts from Salesforce, invoices from QuickBooks. The custom dispatch app needs a thin REST adapter Atlas controls. <strong>For 90 days, the substrate writes nothing into Atlas systems.</strong>',
+      nodes:['at_src','at_adapter'], paths:['at_src_adapter'] },
+    { phase:'SUBSTRATE', title:'The cross-system join nobody had',
+      desc:'Dispatch data + Salesforce accounts + QuickBooks invoices joined by <code>canonical_id</code>. Atlas <strong>never had this picture before</strong> — and didn\'t have to migrate any system. The substrate is purely additive. The first decision the CTO sees in writing: dispatch utilization by region by month.',
+      nodes:['at_adapter','ingest','sub'], paths:['at_adapter_ingest','ingest_sub'] },
+    { phase:'LOOPS', title:'Loops PROPOSE. Dispatchers confirm.',
+      desc:'The dispatch-rescheduling loop reads delay patterns and <strong>proposes</strong> reschedules. A dispatcher reviews and confirms in their existing UI. <strong>No autonomous writes — yet.</strong> Every proposal is logged with predicted vs actual impact, building the receipts the CTO will need.',
+      nodes:['sub','loops'], paths:['sub_loops'] },
+    { phase:'WRITEBACK', title:'When loops do write, they write into ServiceNow',
+      desc:'After 90 days of clean reads and accurate proposals, the CTO greenlights writes — but <strong>only into ServiceNow</strong> (the system of record). The substrate doesn\'t become a parallel source of truth. Atlas\'s ops team keeps using ServiceNow; loops just appear as a new, named actor in the audit log.',
+      nodes:['sub','at_sor'], paths:['sub_at_sor'] },
+    { phase:'DE-RISK', title:'What earned the CTO\'s trust',
+      desc:'Decision log auditable line-by-line. Predicted vs. actual outcomes shown weekly with deltas. <strong>No system migration.</strong> The substrate adapts to Atlas — Atlas does not migrate to the substrate. The cynicism turns out to be a feature: it set the bar high enough that anything that survives it is worth keeping.',
+      nodes:['at_adapter','at_sor'], paths:[] }
+  ],
+
+  // -------- LOOP INTERNALS --------
+  ReturnsFit: [
+    { phase:'ANATOMY', title:'Sense → Decide → Act → Learn',
+      desc:'Every loop, regardless of altitude, runs this 4-stage cycle. The differences are: cadence (seconds vs days), blast radius (one ad vs portfolio), who gates (nobody vs CSM lead vs CEO), and which tools get called. <strong>The shape is constant.</strong> What you\'re about to walk through is one functional-altitude loop: Northwind\'s Returns/Fit loop, running every 4 hours.',
+      nodes:['sense','decide','act','learn'], paths:[] },
+    { phase:'SENSE · READ', title:'Reads from the substrate, not from Shopify',
+      desc:'The loop queries a joined view in the substrate: <code>orders</code>, <code>order_lines</code>, <code>returns</code>, <code>return_lines</code> — already canonicalized. <strong>The loop never touches Shopify webhooks directly.</strong> Swap connectors tomorrow and the loop logic doesn\'t change.',
+      nodes:['sub_top','sense'], paths:['sub_sense'] },
+    { phase:'SENSE · DETECT', title:'Detects a pattern across SKUs',
+      desc:'For each SKU, compute <code>return_rate(2w)</code>. Filter to those exceeding <code>policy.fit_threshold</code> where the return reason is in <code>[\'too small\', \'too large\']</code>. <strong>14 SKUs match this week.</strong> Decision loops watching one signal would never see this — only a joined-view query catches it.',
+      nodes:['sense'], paths:[] },
+    { phase:'DECIDE · POLICY', title:'Strategic loops set the envelope',
+      desc:'<code>fit_threshold</code> is not hard-coded — it\'s in the <code>policies</code> table, written by a Strategic loop (or a human override). When the Q3 strategic loop relaxes the threshold for outerwear, this loop quietly adapts. <strong>No code change, no redeploy.</strong>',
+      nodes:['policies','decide'], paths:['policies_decide'] },
+    { phase:'DECIDE · PROPOSE', title:'Pick from a fixed set of approved actions',
+      desc:'For each candidate SKU: <code>callout = pick_from(APPROVED_CALLOUTS)</code>. The loop <strong>never writes prose</strong> — it picks a phrasing from a list merchandising pre-approved. \'Runs small — size up\' is the most common pick. The decision is structured, auditable, reversible.',
+      nodes:['decide'], paths:['sense_decide'] },
+    { phase:'GATE', title:'Customer-visible? Wait for a human.',
+      desc:'PDP changes are customer-facing and reputation-sensitive — gated. The loop posts a Slack approval to <code>@merchandising-lead</code> with the 14 SKUs and proposed callouts. <strong>Approves 11. Removes 3</strong> (already on a redesign). The loop logs both the approvals and the removals as evidence.',
+      nodes:['decide','gate'], paths:['decide_gate'] },
+    { phase:'ACT · TOOLS', title:'Deterministic tool calls. Nothing more.',
+      desc:'<code>shopify.update_pdp(sku, callout)</code> for the 11 approved SKUs. <code>wecom.notify_factory(sku, sizing)</code> for the 4 SKUs whose return reason indicated a sizing problem. <strong>Each call returns a typed status; failures are retryable atomically.</strong> No \'creative interpretation\' anywhere in the loop.',
+      nodes:['gate','act','tools'], paths:['gate_act','tools_act'] },
+    { phase:'LEARN · WRITE', title:'One row per loop run, in the decisions table',
+      desc:'<code>actor=returns-fit-loop</code>, evidence pointers (parquet snapshot of the 2w window), <code>action_taken</code>, <code>predicted_outcome=-2pp return rate over 60d</code>, <code>outcome_check_due=+60d</code>. <strong>This row is what makes the loop tunable later.</strong>',
+      nodes:['act','learn','sub_bot'], paths:['act_learn','learn_sub'] },
+    { phase:'LEARN · TUNE', title:'Meta-loop closes the cycle',
+      desc:'In 60 days the meta-loop will check predicted vs actual return-rate change. If the loop\'s predictions drift &gt; 40% from reality for 3 weeks running, the meta-loop retunes <code>fit_threshold</code> automatically and notes the change in <code>policies</code>. <strong>The loop got better without anyone editing it.</strong>',
+      nodes:['sub_bot','meta_callout','policies'], paths:['sub_policies'] }
+  ]
+};
+
+// ============ HELPERS ============
+function currentView()        { return VIEW_CONFIG[VIEWS[viewIdx]]; }
+function currentScenarioName(){ return currentView().scenarios[scenarioIdx]; }
+function currentSteps()       { return SCENARIO_STEPS[currentScenarioName()] || []; }
+function totalSteps()         { return currentSteps().length; }
+
+// ============ ORBIT RING (focal node animation) ============
+const ORBIT_CONFIG_BY_VIEW = {
+  Architecture: {
+    hl:    { cx: 170, cy: 110, r: 145, color: '#00e5cc' },
+    nw:    { cx: 500, cy: 110, r: 145, color: '#f5a623' },
+    at:    { cx: 830, cy: 110, r: 145, color: '#ff4d6d' },
+    ingest:{ cx: 500, cy: 200, r: 100, color: '#f5a623' },
+    idr:   { cx: 500, cy: 270, r: 100, color: '#f5a623' },
+    sub:   { cx: 290, cy: 405, r: 130, color: '#f5a623' },
+    dlog:  { cx: 598, cy: 415, r: 115, color: '#f5a623' },
+    dec:   { cx: 160, cy: 625, r: 122, color: '#39ff14' },
+    fun:   { cx: 400, cy: 625, r: 122, color: '#39ff14' },
+    str:   { cx: 640, cy: 625, r: 122, color: '#39ff14' },
+    meta:  { cx: 890, cy: 625, r: 130, color: '#ff4d6d' },
+    tools: { cx: 400, cy: 795, r: 90,  color: '#f5a623' }
+  },
+  CTOPolitics: {
+    hl_src:     { cx: 165, cy: 135, r: 145, color: '#00e5cc' },
+    hl_adapter: { cx: 165, cy: 285, r: 140, color: '#00e5cc' },
+    hl_pii:     { cx: 165, cy: 397, r: 135, color: '#00e5cc' },
+    nw_src:     { cx: 510, cy: 135, r: 145, color: '#f5a623' },
+    nw_adapter: { cx: 510, cy: 285, r: 140, color: '#f5a623' },
+    at_src:     { cx: 855, cy: 135, r: 145, color: '#ff4d6d' },
+    at_adapter: { cx: 855, cy: 285, r: 140, color: '#ff4d6d' },
+    at_sor:     { cx: 810, cy: 772, r: 145, color: '#ff4d6d' },
+    ingest:     { cx: 510, cy: 497, r: 200, color: '#f5a623' },
+    sub:        { cx: 510, cy: 614, r: 220, color: '#f5a623' },
+    loops:      { cx: 330, cy: 772, r: 270, color: '#39ff14' }
+  },
+  LoopInternals: {
+    sub_top:      { cx: 180, cy: 134, r: 130, color: '#f5a623' },
+    sub_bot:      { cx: 510, cy: 424, r: 220, color: '#f5a623' },
+    policies:     { cx: 420, cy: 130, r: 110, color: '#ff4d6d' },
+    tools:        { cx: 720, cy: 130, r: 110, color: '#f5a623' },
+    sense:        { cx: 180, cy: 260, r: 115, color: '#39ff14' },
+    decide:       { cx: 420, cy: 260, r: 95,  color: '#39ff14' },
+    gate:         { cx: 605, cy: 260, r: 80,  color: '#ff4d6d' },
+    act:          { cx: 760, cy: 260, r: 75,  color: '#39ff14' },
+    learn:        { cx: 940, cy: 260, r: 75,  color: '#39ff14' },
+    meta_callout: { cx: 160, cy: 420, r: 145, color: '#ff4d6d' }
+  }
+};
+
+// ============ RENDERING ============
+function activeSvg() { return document.getElementById(currentView().svgId); }
+
+function clearState() {
+  document.querySelectorAll('.orbit-ring').forEach(r => r.remove());
+
+  // Reset all nodes/paths in current view
+  const view = currentView();
+  Object.values(view.nodes).forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.querySelectorAll('.node-box').forEach(b => b.classList.remove('active'));
+  });
+  // Reset substrate cylinder filters in the current view
+  ['arch-node-sub','cto-node-sub','loop-node-sub-top','loop-node-sub-bot'].forEach(id => {
+    const g = document.getElementById(id);
+    if (!g) return;
+    g.querySelectorAll('ellipse, rect').forEach(el => { el.style.filter = ''; });
+  });
+
+  Object.values(view.paths).forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('active','policy-active','meta-active','cyan-active','pink-active');
+    el.setAttribute('marker-end','url(#arrow-dim)');
+  });
+}
+
+function activateNode(nodeKey) {
+  const id = currentView().nodes[nodeKey];
+  if (!id) return;
+  const el = document.getElementById(id);
+  if (!el) return;
+  // Substrate-style cylinder nodes: glow via filter on shapes
+  if (id === 'arch-node-sub' || id === 'cto-node-sub' || id === 'loop-node-sub-top' || id === 'loop-node-sub-bot') {
+    el.querySelectorAll('ellipse, rect').forEach(s => {
+      s.style.filter = 'drop-shadow(0 0 10px rgba(245,166,35,0.55))';
+    });
+  } else {
+    const box = el.querySelector('.node-box');
+    if (box) box.classList.add('active');
+  }
+}
+
+function activatePath(pathKey) {
+  const id = currentView().paths[pathKey];
+  if (!id) return;
+  const el = document.getElementById(id);
+  if (!el) return;
+
+  // Color-code by path semantic
+  const view = VIEWS[viewIdx];
+  if (view === 'Architecture') {
+    if (pathKey === 'str_fun' || pathKey === 'fun_dec') {
+      el.classList.add('policy-active');
+      el.setAttribute('marker-end','url(#arrow-pink)');
+    } else if (pathKey === 'dlog_meta' || pathKey === 'meta_dec' || pathKey === 'meta_fun' || pathKey === 'meta_str') {
+      el.classList.add('meta-active');
+      el.setAttribute('marker-end','url(#arrow-cyan)');
+    } else {
+      el.classList.add('active');
+      el.setAttribute('marker-end','url(#arrow-amber)');
+    }
+  } else if (view === 'CTOPolitics') {
+    if (pathKey === 'sub_at_sor') {
+      el.classList.add('pink-active');
+      el.setAttribute('marker-end','url(#arrow-pink)');
+    } else {
+      el.classList.add('active');
+      el.setAttribute('marker-end','url(#arrow-amber)');
+    }
+  } else if (view === 'LoopInternals') {
+    if (pathKey === 'policies_decide' || pathKey === 'sub_policies') {
+      el.classList.add(pathKey === 'sub_policies' ? 'cyan-active' : 'pink-active');
+      el.setAttribute('marker-end', pathKey === 'sub_policies' ? 'url(#arrow-cyan)' : 'url(#arrow-pink)');
+    } else {
+      el.classList.add('active');
+      el.setAttribute('marker-end','url(#arrow-amber)');
+    }
+  }
+
+  animatePacket(el, pathKey);
+}
+
+function animatePacket(pathEl, pathKey) {
+  const dot = document.getElementById(currentView().packetId);
+  if (!dot) return;
+
+  let color = '#f5a623';
+  const view = VIEWS[viewIdx];
+  if (view === 'Architecture') {
+    if (pathKey === 'str_fun' || pathKey === 'fun_dec') color = '#ff4d6d';
+    else if (pathKey === 'dlog_meta' || pathKey.startsWith('meta_')) color = '#00e5cc';
+  } else if (view === 'CTOPolitics' && pathKey === 'sub_at_sor') {
+    color = '#ff4d6d';
+  } else if (view === 'LoopInternals') {
+    if (pathKey === 'policies_decide') color = '#ff4d6d';
+    else if (pathKey === 'sub_policies') color = '#00e5cc';
+  }
+  dot.setAttribute('fill', color);
+
+  const len = pathEl.getTotalLength();
+  let start = null;
+  const dur = 700;
+
+  function step(ts) {
+    if (!start) start = ts;
+    const t = Math.min((ts - start) / dur, 1);
+    const pt = pathEl.getPointAtLength(t * len);
+    dot.setAttribute('cx', pt.x);
+    dot.setAttribute('cy', pt.y);
+    dot.setAttribute('opacity', t < 0.1 ? t * 10 : t > 0.9 ? (1 - t) * 10 : 1);
+    if (t < 1) requestAnimationFrame(step);
+    else dot.setAttribute('opacity', 0);
+  }
+  requestAnimationFrame(step);
+}
+
+function spawnOrbitRing(nodeKey) {
+  const cfg = ORBIT_CONFIG_BY_VIEW[VIEWS[viewIdx]][nodeKey];
+  if (!cfg) return;
+  const svg = activeSvg();
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  ring.setAttribute('cx', cfg.cx);
+  ring.setAttribute('cy', cfg.cy);
+  ring.setAttribute('r', cfg.r);
+  ring.setAttribute('stroke', cfg.color);
+  ring.classList.add('orbit-ring');
+  svg.appendChild(ring);
+  ring.addEventListener('animationend', e => { if (e.animationName === 'orbitFadeOut') ring.remove(); });
+}
+
+function updateInfoPanel(phase, title, desc) {
+  document.getElementById('phase-label').textContent = phase;
+  document.getElementById('step-title').textContent = title;
+  document.getElementById('step-desc').innerHTML = desc;
+}
+
+function updateScenarioToggleLabel() {
+  const view = currentView();
+  document.getElementById('path-toggle').textContent = `Scenario: ${view.scenarios[scenarioIdx]}`;
+  // If only one scenario in this view, dim the toggle
+  document.getElementById('path-toggle').style.opacity = view.scenarios.length > 1 ? '1' : '0.5';
+}
+
+function updateActiveSvgVisibility() {
+  document.querySelectorAll('svg.diagram').forEach(svg => svg.classList.remove('active'));
+  activeSvg().classList.add('active');
+}
+
+function updateViewButtons() {
+  document.querySelectorAll('.view-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.view === VIEWS[viewIdx]);
+  });
+}
+
+function updateDisplay() {
+  updateActiveSvgVisibility();
+  updateViewButtons();
+  updateScenarioToggleLabel();
+
+  const total = totalSteps();
+  document.getElementById('progress-bar').style.width = currentStep === 0 ? '0%' : `${(currentStep / Math.max(total,1)) * 100}%`;
+  document.getElementById('step-counter').textContent = `Step ${currentStep} / ${total}`;
+  document.getElementById('scenario-name').textContent = currentView().scenarioLabels[currentScenarioName()];
+
+  clearState();
+
+  if (currentStep === 0) {
+    updateInfoPanel(
+      'READY',
+      'Press Next to begin',
+      `View: <strong>${VIEWS[viewIdx]}</strong> · Scenario: <strong>${currentView().scenarioLabels[currentScenarioName()]}</strong>. Step through with Prev/Next or arrow keys (← →). Drag the progress bar to jump anywhere. Switch views with the toggle in the header. Cycle scenarios with the button on the right.`
+    );
+    return;
+  }
+
+  const step = currentSteps()[currentStep - 1];
+  if (!step) return;
+
+  updateInfoPanel(step.phase, step.title, step.desc);
+  step.nodes.forEach(activateNode);
+  step.paths.forEach(activatePath);
+  scrollActiveNodesIntoView(step.nodes);
+}
+
+function scrollActiveNodesIntoView(nodeKeys) {
+  if (!nodeKeys || !nodeKeys.length) return;
+  const container = document.getElementById('diagram-area');
+  if (!container) return;
+
+  const nodes = currentView().nodes;
+  let minLeft = Infinity, minTop = Infinity, maxRight = -Infinity, maxBottom = -Infinity;
+  nodeKeys.forEach(k => {
+    const el = document.getElementById(nodes[k]);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    minLeft = Math.min(minLeft, r.left);
+    minTop = Math.min(minTop, r.top);
+    maxRight = Math.max(maxRight, r.right);
+    maxBottom = Math.max(maxBottom, r.bottom);
+  });
+  if (!isFinite(minLeft)) return;
+
+  const cRect = container.getBoundingClientRect();
+  const margin = 40;
+
+  let dx = 0, dy = 0;
+  if (minLeft < cRect.left + margin) dx = minLeft - (cRect.left + margin);
+  else if (maxRight > cRect.right - margin) dx = maxRight - (cRect.right - margin);
+  if (minTop < cRect.top + margin) dy = minTop - (cRect.top + margin);
+  else if (maxBottom > cRect.bottom - margin) dy = maxBottom - (cRect.bottom - margin);
+
+  if (dx === 0 && dy === 0) return;
+
+  const bboxW = maxRight - minLeft, bboxH = maxBottom - minTop;
+  if (bboxW > cRect.width - margin * 2) dx = (minLeft + maxRight)/2 - (cRect.left + cRect.right)/2;
+  if (bboxH > cRect.height - margin * 2) dy = (minTop + maxBottom)/2 - (cRect.top + cRect.bottom)/2;
+
+  container.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+}
+
+// ============ CONTROLS ============
+document.getElementById('btn-next').addEventListener('click', () => {
+  if (currentStep < totalSteps()) { currentStep++; updateDisplay(); }
+});
+document.getElementById('btn-prev').addEventListener('click', () => {
+  if (currentStep > 0) { currentStep--; updateDisplay(); }
+});
+document.getElementById('btn-reset').addEventListener('click', () => {
+  currentStep = 0;
+  updateDisplay();
+  document.getElementById('diagram-area').scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+});
+
+document.getElementById('path-toggle').addEventListener('click', () => {
+  const view = currentView();
+  if (view.scenarios.length <= 1) return;
+  scenarioIdx = (scenarioIdx + 1) % view.scenarios.length;
+  currentStep = 0;
+  updateDisplay();
+});
+
+document.querySelectorAll('.view-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const newViewIdx = VIEWS.indexOf(btn.dataset.view);
+    if (newViewIdx === -1 || newViewIdx === viewIdx) return;
+    viewIdx = newViewIdx;
+    scenarioIdx = 0;
+    currentStep = 0;
+    updateDisplay();
+    document.getElementById('diagram-area').scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+  });
+});
+
+// Progress bar drag
+const barWrap = document.getElementById('progress-bar-wrap');
+let dragging = false;
+function seekTo(e) {
+  const rect = barWrap.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  currentStep = Math.round(ratio * totalSteps());
+  updateDisplay();
+}
+barWrap.addEventListener('mousedown', e => { dragging = true; seekTo(e); });
+document.addEventListener('mousemove', e => { if (dragging) seekTo(e); });
+document.addEventListener('mouseup', () => { dragging = false; });
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+    if (currentStep < totalSteps()) { currentStep++; updateDisplay(); }
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+    if (currentStep > 0) { currentStep--; updateDisplay(); }
+  } else if (e.key === 't' || e.key === 'T') {
+    document.getElementById('path-toggle').click();
+  } else if (e.key === '1') { document.querySelector('.view-btn[data-view="Architecture"]').click(); }
+  else if (e.key === '2') { document.querySelector('.view-btn[data-view="CTOPolitics"]').click(); }
+  else if (e.key === '3') { document.querySelector('.view-btn[data-view="LoopInternals"]').click(); }
+});
+
+updateDisplay();
+</script>
+</body>
+</html>
